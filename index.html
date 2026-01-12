@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>UMRCATCH :: SIGNAL INTERCEPT TERMINAL</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --phosphor-green: #00ff41;
+            --phosphor-dim: #00aa2a;
+            --phosphor-glow: #00ff4180;
+            --amber: #ffb000;
+            --amber-dim: #996600;
+            --red-alert: #ff3333;
+            --terminal-bg: #0a0f0a;
+            --scanline-opacity: 0.08;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--terminal-bg);
+            font-family: 'VT323', 'Share Tech Mono', monospace;
+            cursor: none;
+            position: relative;
+        }
+
+        /* CRT Monitor Effect */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(transparent 50%,
+                    rgba(0, 255, 65, 0.03) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 1000;
+            animation: scanlines 0.1s linear infinite;
+        }
+
+        @keyframes scanlines {
+            0% {
+                background-position: 0 0;
+            }
+
+            100% {
+                background-position: 0 4px;
+            }
+        }
+
+        /* CRT Flicker */
+        body::after {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, transparent 0%, rgba(0, 0, 0, 0.4) 100%);
+            pointer-events: none;
+            z-index: 999;
+            animation: flicker 0.15s infinite;
+        }
+
+        @keyframes flicker {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.98;
+            }
+
+            25%,
+            75% {
+                opacity: 0.99;
+            }
+        }
+
+        canvas {
+            display: block;
+        }
+
+        /* === TOP HEADER BAR === */
+        #header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 50px;
+            background: linear-gradient(180deg, rgba(0, 30, 0, 0.95) 0%, rgba(0, 20, 0, 0.9) 100%);
+            border-bottom: 2px solid var(--phosphor-green);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            z-index: 100;
+            box-shadow: 0 0 30px var(--phosphor-glow);
+        }
+
+        #header::after {
+            content: "";
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--phosphor-green);
+            box-shadow: 0 0 20px var(--phosphor-green), 0 0 40px var(--phosphor-green);
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .logo-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            border: 2px solid var(--phosphor-green);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            color: var(--phosphor-green);
+            animation: pulse-border 2s infinite;
+        }
+
+        @keyframes pulse-border {
+
+            0%,
+            100% {
+                border-color: var(--phosphor-green);
+                box-shadow: 0 0 5px var(--phosphor-glow);
+            }
+
+            50% {
+                border-color: var(--phosphor-dim);
+                box-shadow: 0 0 15px var(--phosphor-glow);
+            }
+        }
+
+        .logo-text {
+            font-family: 'VT323', monospace;
+            font-size: 28px;
+            color: var(--phosphor-green);
+            text-shadow: 0 0 10px var(--phosphor-green), 0 0 20px var(--phosphor-green);
+            letter-spacing: 4px;
+        }
+
+        .logo-version {
+            font-size: 12px;
+            color: var(--phosphor-dim);
+            vertical-align: super;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--phosphor-green);
+            font-size: 14px;
+            letter-spacing: 2px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--phosphor-green);
+            border-radius: 50%;
+            animation: blink 1s infinite;
+            box-shadow: 0 0 10px var(--phosphor-green);
+        }
+
+        @keyframes blink {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
+        }
+
+        .header-center {
+            display: flex;
+            gap: 30px;
+        }
+
+        .stat-box {
+            text-align: center;
+            padding: 5px 15px;
+            border: 1px solid var(--phosphor-dim);
+            background: rgba(0, 255, 65, 0.05);
+        }
+
+        .stat-label {
+            font-size: 10px;
+            color: var(--phosphor-dim);
+            letter-spacing: 2px;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            color: var(--phosphor-green);
+            text-shadow: 0 0 10px var(--phosphor-green);
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            color: var(--amber);
+            font-size: 14px;
+        }
+
+        .clock {
+            font-size: 18px;
+            letter-spacing: 2px;
+            color: var(--amber);
+            text-shadow: 0 0 10px var(--amber);
+        }
+
+        /* === SIDE PANELS === */
+        .side-panel {
+            position: fixed;
+            top: 60px;
+            width: 200px;
+            background: rgba(0, 20, 0, 0.7);
+            border: 1px solid var(--phosphor-dim);
+            padding: 15px;
+            z-index: 50;
+            font-size: 12px;
+            color: var(--phosphor-green);
+        }
+
+        .side-panel.left {
+            left: 10px;
+        }
+
+        .side-panel.right {
+            right: 10px;
+        }
+
+        .panel-header {
+            font-size: 14px;
+            color: var(--amber);
+            border-bottom: 1px solid var(--phosphor-dim);
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+            letter-spacing: 3px;
+        }
+
+        .panel-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            padding: 3px 0;
+        }
+
+        .panel-row .label {
+            color: var(--phosphor-dim);
+        }
+
+        .panel-row .value {
+            color: var(--phosphor-green);
+            text-shadow: 0 0 5px var(--phosphor-glow);
+        }
+
+        .alert-row {
+            color: var(--red-alert);
+            animation: alert-flash 0.5s infinite;
+        }
+
+        @keyframes alert-flash {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        /* Progress bar */
+        .progress-bar {
+            height: 8px;
+            background: rgba(0, 255, 65, 0.1);
+            border: 1px solid var(--phosphor-dim);
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--phosphor-green);
+            box-shadow: 0 0 10px var(--phosphor-green);
+            transition: width 0.3s ease;
+        }
+
+        /* === CENTRAL MESSAGE OVERLAY === */
+        #ui {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--phosphor-green);
+            text-align: center;
+            pointer-events: none;
+            user-select: none;
+            z-index: 10;
+        }
+
+        .main-command {
+            font-family: 'VT323', monospace;
+            font-size: 80px;
+            letter-spacing: 20px;
+            text-transform: uppercase;
+            text-shadow:
+                0 0 20px var(--phosphor-green),
+                0 0 40px var(--phosphor-green),
+                0 0 60px var(--phosphor-glow);
+            animation: command-pulse 3s infinite ease-in-out;
+        }
+
+        @keyframes command-pulse {
+
+            0%,
+            100% {
+                opacity: 0.4;
+                transform: scale(0.98);
+            }
+
+            50% {
+                opacity: 1;
+                transform: scale(1.02);
+            }
+        }
+
+        .sub-message {
+            font-size: 16px;
+            letter-spacing: 8px;
+            color: var(--phosphor-dim);
+            margin-top: 20px;
+        }
+
+        /* === BOTTOM STATUS BAR === */
+        #footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 35px;
+            background: linear-gradient(0deg, rgba(0, 30, 0, 0.95) 0%, rgba(0, 20, 0, 0.9) 100%);
+            border-top: 1px solid var(--phosphor-dim);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            z-index: 100;
+            font-size: 12px;
+            color: var(--phosphor-dim);
+            letter-spacing: 2px;
+        }
+
+        .footer-section {
+            display: flex;
+            gap: 20px;
+        }
+
+        .footer-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .footer-item .active {
+            color: var(--phosphor-green);
+        }
+
+        /* === GAME START OVERLAY === */
+        #start-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 10, 0, 0.97);
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--phosphor-green);
+        }
+
+        .start-logo {
+            font-family: 'VT323', monospace;
+            font-size: 120px;
+            letter-spacing: 15px;
+            text-shadow:
+                0 0 20px var(--phosphor-green),
+                0 0 40px var(--phosphor-green),
+                0 0 80px var(--phosphor-glow);
+            margin-bottom: 20px;
+            animation: logo-glow 2s infinite;
+        }
+
+        @keyframes logo-glow {
+
+            0%,
+            100% {
+                text-shadow: 0 0 20px var(--phosphor-green), 0 0 40px var(--phosphor-green);
+            }
+
+            50% {
+                text-shadow: 0 0 40px var(--phosphor-green), 0 0 80px var(--phosphor-green), 0 0 100px var(--phosphor-glow);
+            }
+        }
+
+        .start-subtitle {
+            font-size: 24px;
+            letter-spacing: 10px;
+            color: var(--amber);
+            margin-bottom: 60px;
+        }
+
+        .start-instructions {
+            font-size: 18px;
+            letter-spacing: 3px;
+            color: var(--phosphor-dim);
+            text-align: center;
+            line-height: 2;
+        }
+
+        .start-button {
+            margin-top: 40px;
+            font-family: 'VT323', monospace;
+            font-size: 28px;
+            letter-spacing: 5px;
+            color: var(--terminal-bg);
+            background: var(--phosphor-green);
+            border: none;
+            padding: 15px 60px;
+            cursor: pointer;
+            text-transform: uppercase;
+            box-shadow: 0 0 30px var(--phosphor-glow);
+            transition: all 0.2s;
+        }
+
+        .start-button:hover {
+            background: #00ff66;
+            box-shadow: 0 0 50px var(--phosphor-green);
+            transform: scale(1.05);
+        }
+
+        .classified {
+            margin-top: 60px;
+            font-size: 14px;
+            color: var(--red-alert);
+            letter-spacing: 5px;
+            animation: classified-blink 1s infinite;
+        }
+
+        @keyframes classified-blink {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
+        }
+
+        /* === RADAR OVERLAY (decorative) === */
+        .radar-overlay {
+            position: fixed;
+            bottom: 50px;
+            right: 20px;
+            width: 150px;
+            height: 150px;
+            border: 2px solid var(--phosphor-dim);
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(0, 255, 65, 0.05) 0%, transparent 70%);
+            z-index: 50;
+            overflow: hidden;
+        }
+
+        .radar-sweep {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 50%;
+            height: 2px;
+            background: linear-gradient(90deg, var(--phosphor-green), transparent);
+            transform-origin: left center;
+            animation: radar-spin 3s linear infinite;
+        }
+
+        @keyframes radar-spin {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .radar-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 6px;
+            height: 6px;
+            background: var(--phosphor-green);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 10px var(--phosphor-green);
+        }
+
+        .radar-ring {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            border: 1px solid var(--phosphor-dim);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .radar-ring.r1 {
+            width: 40px;
+            height: 40px;
+        }
+
+        .radar-ring.r2 {
+            width: 80px;
+            height: 80px;
+        }
+
+        .radar-ring.r3 {
+            width: 120px;
+            height: 120px;
+        }
+
+        /* Crosshair lines */
+        .radar-overlay::before,
+        .radar-overlay::after {
+            content: "";
+            position: absolute;
+            background: var(--phosphor-dim);
+        }
+
+        .radar-overlay::before {
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+        }
+
+        .radar-overlay::after {
+            left: 50%;
+            top: 0;
+            bottom: 0;
+            width: 1px;
+        }
+
+        /* === COMBO INDICATOR === */
+        #combo-display {
+            position: fixed;
+            top: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 24px;
+            color: var(--amber);
+            text-shadow: 0 0 20px var(--amber);
+            letter-spacing: 5px;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 100;
+        }
+
+        #combo-display.show {
+            opacity: 1;
+        }
+
+        /* Hidden during start */
+        .game-ui {
+            display: none;
+        }
+
+        .game-ui.active {
+            display: block;
+        }
+
+        /* Custom Cursor */
+        #custom-cursor {
+            position: fixed;
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--phosphor-green);
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            mix-blend-mode: difference;
+        }
+
+        #custom-cursor::before,
+        #custom-cursor::after {
+            content: "";
+            position: absolute;
+            background: var(--phosphor-green);
+        }
+
+        #custom-cursor::before {
+            top: 50%;
+            left: -8px;
+            right: -8px;
+            height: 1px;
+        }
+
+        #custom-cursor::after {
+            left: 50%;
+            top: -8px;
+            bottom: -8px;
+            width: 1px;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- START SCREEN -->
+    <div id="start-screen">
+        <div class="start-logo">UMRCATCH</div>
+        <div class="start-subtitle">:: SIGNAL INTERCEPT TERMINAL ::</div>
+        <div class="start-instructions">
+            OBJECTIVE: INTERCEPT HOSTILE SIGNALS<br>
+            MOVE CURSOR TO CAPTURE TARGET NODES<br>
+            CLICK/TAP TO FIRE HOMING MISSILES AT HOSTILES<br>
+            DO NOT LET SIGNALS DECAY
+        </div>
+        <button class="start-button" onclick="startGame()">▶ INITIATE SEQUENCE</button>
+        <div class="classified">★ CLASSIFIED :: LEVEL-7 CLEARANCE REQUIRED ★</div>
+    </div>
+
+    <!-- CUSTOM CURSOR -->
+    <div id="custom-cursor"></div>
+
+    <!-- HEADER BAR -->
+    <div id="header" class="game-ui">
+        <div class="header-left">
+            <div class="logo-box">
+                <div class="logo-icon">◉</div>
+                <span class="logo-text">UMRCATCH<span class="logo-version">v2.1</span></span>
+            </div>
+            <div class="status-indicator">
+                <span class="status-dot"></span>
+                ONLINE
+            </div>
+        </div>
+        <div class="header-center">
+            <div class="stat-box">
+                <div class="stat-label">INTERCEPTS</div>
+                <div class="stat-value" id="score-display">0000</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">THREAT LVL</div>
+                <div class="stat-value" id="threat-display">LOW</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">COMBO</div>
+                <div class="stat-value" id="combo-value">x1</div>
+            </div>
+        </div>
+        <div class="header-right">
+            <span>SYS.TIME:</span>
+            <span class="clock" id="clock">00:00:00</span>
+        </div>
+    </div>
+
+    <!-- LEFT PANEL -->
+    <div class="side-panel left game-ui">
+        <div class="panel-header">◈ SYSTEM STATUS</div>
+        <div class="panel-row">
+            <span class="label">CPU LOAD</span>
+            <span class="value" id="cpu-load">12%</span>
+        </div>
+        <div class="panel-row">
+            <span class="label">MEMORY</span>
+            <span class="value">64MB</span>
+        </div>
+        <div class="panel-row">
+            <span class="label">NET.I/O</span>
+            <span class="value" id="net-io">4.2KB/s</span>
+        </div>
+        <div class="panel-row">
+            <span class="label">SIGNALS</span>
+            <span class="value" id="active-signals">0</span>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="intensity-bar" style="width: 20%"></div>
+        </div>
+        <div style="margin-top: 5px; font-size: 10px; color: var(--phosphor-dim);">SIGNAL INTENSITY</div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="side-panel right game-ui">
+        <div class="panel-header">◈ MISSION INTEL</div>
+        <div class="panel-row">
+            <span class="label">SECTOR</span>
+            <span class="value">ALPHA-7</span>
+        </div>
+        <div class="panel-row">
+            <span class="label">FREQUENCY</span>
+            <span class="value" id="freq-display">142.8 MHz</span>
+        </div>
+        <div class="panel-row">
+            <span class="label">ENCRYPTION</span>
+            <span class="value">AES-256</span>
+        </div>
+        <div class="panel-row" id="alert-row" style="display: none;">
+            <span class="label alert-row">⚠ ALERT</span>
+            <span class="value alert-row" id="alert-text">HOSTILE</span>
+        </div>
+    </div>
+
+    <!-- RADAR -->
+    <div class="radar-overlay game-ui">
+        <div class="radar-ring r1"></div>
+        <div class="radar-ring r2"></div>
+        <div class="radar-ring r3"></div>
+        <div class="radar-sweep"></div>
+        <div class="radar-center"></div>
+    </div>
+
+    <!-- CENTRAL MESSAGE -->
+    <div id="ui" class="game-ui">
+        <div class="main-command" id="message">ACQUIRING</div>
+        <div class="sub-message" id="sub-message">:: TRACKING HOSTILE SIGNATURES ::</div>
+    </div>
+
+    <!-- COMBO DISPLAY -->
+    <div id="combo-display" class="game-ui">COMBO x5</div>
+
+    <!-- FOOTER -->
+    <div id="footer" class="game-ui">
+        <div class="footer-section">
+            <div class="footer-item"><span>MODE:</span> <span class="active">INTERCEPT</span></div>
+            <div class="footer-item"><span>GRID:</span> <span class="active">ACTIVE</span></div>
+            <div class="footer-item"><span>UPLINK:</span> <span class="active">STABLE</span></div>
+        </div>
+        <div class="footer-section">
+            <div class="footer-item">SESSION: <span class="active" id="session-id">UMR-7734</span></div>
+            <div class="footer-item">© UMRCATCH SYSTEMS</div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const cursor = document.getElementById('custom-cursor');
+        const uiMessage = document.getElementById('message');
+        const uiSubMessage = document.getElementById('sub-message');
+        const scoreDisplay = document.getElementById('score-display');
+        const threatDisplay = document.getElementById('threat-display');
+        const comboValueDisplay = document.getElementById('combo-value');
+        const comboDisplay = document.getElementById('combo-display');
+        const cpuLoad = document.getElementById('cpu-load');
+        const netIo = document.getElementById('net-io');
+        const activeSignals = document.getElementById('active-signals');
+        const intensityBar = document.getElementById('intensity-bar');
+        const freqDisplay = document.getElementById('freq-display');
+        const alertRow = document.getElementById('alert-row');
+        const clockEl = document.getElementById('clock');
+
+        let width, height;
+        let mouse = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+        let player = { x: window.innerWidth / 2, y: window.innerHeight / 2, trail: [] };
+        let particles = [];
+        let targets = [];
+        let missiles = [];
+        let gridLines = [];
+        let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let lastCatchTime = 0;
+        let frame = 0;
+        let gameStarted = false;
+        let missileAmmo = 10;
+        let maxMissileAmmo = 10;
+        let lastMissileRecharge = 0;
+
+        // Difficulty
+        let difficultyMultiplier = 1.0;
+
+        // Military commands
+        const commands = [
+            "ACQUIRED", "LOCKED", "TARGET", "CONFIRM", "INTERCEPT",
+            "SECURED", "BREACH", "EXECUTE", "CLEAR", "ENGAGE"
+        ];
+
+        const subMessages = [
+            ":: SIGNAL LOCKED ::",
+            ":: HOSTILE NEUTRALIZED ::",
+            ":: TRANSMISSION CAPTURED ::",
+            ":: NODE COMPROMISED ::",
+            ":: UPLINK ESTABLISHED ::"
+        ];
+
+        // Generate session ID
+        document.getElementById('session-id').textContent =
+            'UMR-' + Math.floor(Math.random() * 9000 + 1000);
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            initGrid();
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Update custom cursor
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+            cursor.style.left = e.clientX + 'px';
+            cursor.style.top = e.clientY + 'px';
+        });
+
+        // Clock update
+        function updateClock() {
+            const now = new Date();
+            clockEl.textContent = now.toTimeString().split(' ')[0];
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        const random = (min, max) => Math.random() * (max - min) + min;
+
+        // Initialize grid for military terminal look
+        function initGrid() {
+            gridLines = [];
+            const spacing = 60;
+            for (let x = spacing; x < width; x += spacing) {
+                gridLines.push({ type: 'v', x: x });
+            }
+            for (let y = spacing; y < height; y += spacing) {
+                gridLines.push({ type: 'h', y: y });
+            }
+        }
+
+        function drawGrid() {
+            ctx.strokeStyle = 'rgba(0, 255, 65, 0.03)';
+            ctx.lineWidth = 1;
+            gridLines.forEach(line => {
+                ctx.beginPath();
+                if (line.type === 'v') {
+                    ctx.moveTo(line.x, 0);
+                    ctx.lineTo(line.x, height);
+                } else {
+                    ctx.moveTo(0, line.y);
+                    ctx.lineTo(width, line.y);
+                }
+                ctx.stroke();
+            });
+        }
+
+        class Particle {
+            constructor(x, y, isEnemy = false) {
+                this.x = x;
+                this.y = y;
+                this.angle = random(0, Math.PI * 2);
+                this.velocity = random(2, 6);
+                this.life = 1;
+                this.decay = random(0.02, 0.04);
+                this.isEnemy = isEnemy;
+            }
+            update() {
+                this.x += Math.cos(this.angle) * this.velocity;
+                this.y += Math.sin(this.angle) * this.velocity;
+                this.life -= this.decay;
+            }
+            draw() {
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.isEnemy ? '#ff3333' : '#00ff41';
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = this.isEnemy ? '#ff3333' : '#00ff41';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, random(1, 3), 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        class Target {
+            constructor() {
+                this.x = random(250, width - 250);
+                this.y = random(100, height - 100);
+                this.radius = 0;
+                this.maxRadius = random(25, 45);
+                this.growing = true;
+                this.pulseOffset = random(0, 100);
+                this.rotationAngle = 0;
+                this.isHostile = Math.random() > 0.7; // 30% hostile (red)
+            }
+            update() {
+                this.rotationAngle += 0.02;
+
+                if (this.growing) {
+                    this.radius += 0.5 * difficultyMultiplier;
+                    if (this.radius >= this.maxRadius) this.growing = false;
+                } else {
+                    this.radius -= 0.2 * difficultyMultiplier;
+                    if (this.radius <= 0) return false;
+                }
+                return true;
+            }
+            draw() {
+                if (this.radius <= 0) return;
+
+                const pulse = Math.sin((frame + this.pulseOffset) * 0.1) * 3;
+                const color = this.isHostile ? '#ff3333' : '#00ff41';
+                const dimColor = this.isHostile ? '#aa2222' : '#00aa2a';
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotationAngle);
+
+                // Outer ring
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = color;
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, Math.max(0, this.radius + pulse), 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Inner target crosshairs
+                ctx.strokeStyle = dimColor;
+                ctx.lineWidth = 1;
+                const innerR = this.radius * 0.5;
+
+                // Cross
+                ctx.beginPath();
+                ctx.moveTo(-innerR, 0);
+                ctx.lineTo(innerR, 0);
+                ctx.moveTo(0, -innerR);
+                ctx.lineTo(0, innerR);
+                ctx.stroke();
+
+                // Corner brackets
+                const bracketSize = this.radius * 0.3;
+                const offset = this.radius * 0.7;
+
+                ctx.beginPath();
+                // Top-left
+                ctx.moveTo(-offset, -offset + bracketSize);
+                ctx.lineTo(-offset, -offset);
+                ctx.lineTo(-offset + bracketSize, -offset);
+                // Top-right
+                ctx.moveTo(offset - bracketSize, -offset);
+                ctx.lineTo(offset, -offset);
+                ctx.lineTo(offset, -offset + bracketSize);
+                // Bottom-right
+                ctx.moveTo(offset, offset - bracketSize);
+                ctx.lineTo(offset, offset);
+                ctx.lineTo(offset - bracketSize, offset);
+                // Bottom-left
+                ctx.moveTo(-offset + bracketSize, offset);
+                ctx.lineTo(-offset, offset);
+                ctx.lineTo(-offset, offset - bracketSize);
+                ctx.stroke();
+
+                // Center dot
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(0, 0, 3, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.shadowBlur = 0;
+                ctx.restore();
+
+                // Draw ID label
+                ctx.fillStyle = dimColor;
+                ctx.font = '10px "Share Tech Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(this.isHostile ? 'HOSTILE' : 'SIGNAL', this.x, this.y + this.radius + 15);
+            }
+        }
+
+        function createExplosion(x, y, isEnemy) {
+            for (let i = 0; i < 25; i++) {
+                particles.push(new Particle(x, y, isEnemy));
+            }
+        }
+
+        // === MISSILE CLASS ===
+        class Missile {
+            constructor(x, y, target) {
+                this.x = x;
+                this.y = y;
+                this.target = target;
+                this.speed = 8;
+                this.angle = Math.atan2(target.y - y, target.x - x);
+                this.trail = [];
+                this.life = 300; // Max frames before self-destruct
+                this.turnSpeed = 0.15; // Homing agility
+            }
+
+            update() {
+                this.life--;
+
+                // Check if target still exists and is valid
+                if (this.target && targets.includes(this.target)) {
+                    // Calculate angle to target
+                    const targetAngle = Math.atan2(
+                        this.target.y - this.y,
+                        this.target.x - this.x
+                    );
+
+                    // Smoothly turn toward target (homing behavior)
+                    let angleDiff = targetAngle - this.angle;
+
+                    // Normalize angle difference
+                    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+                    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+                    this.angle += angleDiff * this.turnSpeed;
+                }
+
+                // Move missile
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed;
+
+                // Add trail point
+                this.trail.push({ x: this.x, y: this.y });
+                if (this.trail.length > 15) this.trail.shift();
+
+                // Check collision with target
+                if (this.target && targets.includes(this.target)) {
+                    const dist = Math.hypot(this.x - this.target.x, this.y - this.target.y);
+                    if (dist < this.target.radius + 10) {
+                        return { hit: true, target: this.target };
+                    }
+                }
+
+                // Check if out of bounds or expired
+                if (this.life <= 0 ||
+                    this.x < -50 || this.x > width + 50 ||
+                    this.y < -50 || this.y > height + 50) {
+                    return { hit: false, expired: true };
+                }
+
+                return { hit: false, expired: false };
+            }
+
+            draw() {
+                // Draw smoke trail
+                for (let i = 0; i < this.trail.length - 1; i++) {
+                    const t = this.trail[i];
+                    const alpha = i / this.trail.length * 0.5;
+                    ctx.fillStyle = `rgba(255, 180, 50, ${alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(t.x, t.y, 2 + i * 0.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Draw missile body
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+
+                // Missile glow
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = '#ffb000';
+
+                // Missile body (triangle)
+                ctx.fillStyle = '#ffb000';
+                ctx.beginPath();
+                ctx.moveTo(12, 0);
+                ctx.lineTo(-6, -5);
+                ctx.lineTo(-6, 5);
+                ctx.closePath();
+                ctx.fill();
+
+                // Engine flame
+                ctx.fillStyle = '#ff6600';
+                ctx.beginPath();
+                ctx.moveTo(-6, 0);
+                ctx.lineTo(-14 - Math.random() * 4, -3);
+                ctx.lineTo(-14 - Math.random() * 4, 3);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.shadowBlur = 0;
+                ctx.restore();
+            }
+        }
+
+        // Find nearest hostile target
+        function findNearestHostile() {
+            let nearest = null;
+            let nearestDist = Infinity;
+
+            for (const target of targets) {
+                if (target.isHostile && target.radius > 5) {
+                    const dist = Math.hypot(player.x - target.x, player.y - target.y);
+                    if (dist < nearestDist) {
+                        nearestDist = dist;
+                        nearest = target;
+                    }
+                }
+            }
+            return nearest;
+        }
+
+        // Fire missile
+        function fireMissile() {
+            if (!gameStarted || missileAmmo <= 0) return;
+
+            const target = findNearestHostile();
+            if (target) {
+                missiles.push(new Missile(player.x, player.y, target));
+                missileAmmo--;
+
+                // Launch sound effect (visual feedback)
+                uiMessage.textContent = 'MISSILE AWAY';
+                uiMessage.style.transform = 'scale(1.2)';
+                uiMessage.style.color = '#ffb000';
+                setTimeout(() => {
+                    uiMessage.style.transform = 'scale(1)';
+                    uiMessage.style.color = '#00ff41';
+                }, 150);
+            } else {
+                // No hostile targets
+                uiSubMessage.textContent = ':: NO HOSTILE TARGETS ::';
+            }
+        }
+
+        // Click/tap to fire
+        window.addEventListener('mousedown', (e) => {
+            if (e.button === 0) fireMissile(); // Left click
+        });
+
+        window.addEventListener('touchstart', (e) => {
+            fireMissile();
+        }, { passive: true });
+
+        function updateUI() {
+            // Score
+            scoreDisplay.textContent = score.toString().padStart(4, '0');
+
+            // Threat level
+            if (score < 20) {
+                threatDisplay.textContent = 'LOW';
+                threatDisplay.style.color = '#00ff41';
+            } else if (score < 50) {
+                threatDisplay.textContent = 'MEDIUM';
+                threatDisplay.style.color = '#ffb000';
+            } else if (score < 100) {
+                threatDisplay.textContent = 'HIGH';
+                threatDisplay.style.color = '#ff6600';
+            } else {
+                threatDisplay.textContent = 'CRITICAL';
+                threatDisplay.style.color = '#ff3333';
+            }
+
+            // Combo
+            comboValueDisplay.textContent = 'x' + Math.max(1, combo);
+
+            // Fake system stats
+            cpuLoad.textContent = Math.floor(12 + score * 0.5 + Math.random() * 5) + '%';
+            netIo.textContent = (4.2 + score * 0.1).toFixed(1) + 'KB/s';
+            activeSignals.textContent = targets.length;
+
+            // Intensity bar
+            intensityBar.style.width = Math.min(100, 20 + score * 2) + '%';
+
+            // Frequency (random fluctuation)
+            freqDisplay.textContent = (142.8 + Math.random() * 0.5).toFixed(1) + ' MHz';
+
+            // Alert for high threat
+            if (score >= 50) {
+                alertRow.style.display = 'flex';
+            }
+        }
+
+        function startGame() {
+            document.getElementById('start-screen').style.display = 'none';
+            document.querySelectorAll('.game-ui').forEach(el => el.classList.add('active'));
+            gameStarted = true;
+            animate();
+        }
+
+        function animate() {
+            if (!gameStarted) return;
+            requestAnimationFrame(animate);
+            frame++;
+
+            // Dark fade trail
+            ctx.fillStyle = 'rgba(10, 15, 10, 0.15)';
+            ctx.fillRect(0, 0, width, height);
+
+            // Draw grid
+            drawGrid();
+
+            // Player movement (smooth pursuit)
+            player.x += (mouse.x - player.x) * 0.12;
+            player.y += (mouse.y - player.y) * 0.12;
+
+            // Player trail
+            player.trail.push({ x: player.x, y: player.y });
+            if (player.trail.length > 20) player.trail.shift();
+
+            // Draw trail
+            for (let i = 0; i < player.trail.length - 1; i++) {
+                const p = player.trail[i];
+                const pNext = player.trail[i + 1];
+                ctx.strokeStyle = `rgba(0, 255, 65, ${i / 20 * 0.6})`;
+                ctx.lineWidth = i / 3;
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(pNext.x, pNext.y);
+                ctx.stroke();
+            }
+
+            // Draw player core
+            ctx.fillStyle = '#00ff41';
+            ctx.shadowBlur = 30;
+            ctx.shadowColor = '#00ff41';
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Player outer ring
+            ctx.strokeStyle = '#00ff41';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, 15 + Math.sin(frame * 0.1) * 2, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // Target generation
+            let maxTargets = 3 + Math.floor(score / 15);
+            if (maxTargets > 12) maxTargets = 12;
+
+            if (targets.length < 2) {
+                targets.push(new Target());
+            } else if (targets.length < maxTargets && Math.random() < 0.025) {
+                targets.push(new Target());
+            }
+
+            // Combo decay
+            const now = Date.now();
+            if (now - lastCatchTime > 2000 && combo > 0) {
+                combo = 0;
+                comboDisplay.classList.remove('show');
+            }
+
+            // Update & draw targets
+            for (let i = targets.length - 1; i >= 0; i--) {
+                let t = targets[i];
+                let alive = t.update();
+                t.draw();
+
+                const dist = Math.hypot(player.x - t.x, player.y - t.y);
+
+                if (dist < t.radius + 18) {
+                    createExplosion(t.x, t.y, t.isHostile);
+                    targets.splice(i, 1);
+
+                    score++;
+                    combo++;
+                    maxCombo = Math.max(maxCombo, combo);
+                    lastCatchTime = now;
+                    difficultyMultiplier = 1 + (score * 0.002);
+
+                    // Combo display
+                    if (combo >= 3) {
+                        comboDisplay.textContent = 'COMBO x' + combo;
+                        comboDisplay.classList.add('show');
+                    }
+
+                    // Message updates
+                    if (score % 10 === 0) {
+                        uiMessage.textContent = commands[Math.floor(Math.random() * commands.length)];
+                        uiSubMessage.textContent = subMessages[Math.floor(Math.random() * subMessages.length)];
+                        uiMessage.style.transform = 'scale(1.3)';
+                        setTimeout(() => uiMessage.style.transform = 'scale(1)', 200);
+                    }
+
+                    updateUI();
+                } else if (!alive) {
+                    targets.splice(i, 1);
+                    targets.push(new Target());
+                    combo = 0;
+                    comboDisplay.classList.remove('show');
+                }
+            }
+
+            // Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
+
+            // === MISSILES ===
+            for (let i = missiles.length - 1; i >= 0; i--) {
+                const missile = missiles[i];
+                const result = missile.update();
+                missile.draw();
+
+                if (result.hit) {
+                    // Missile hit target!
+                    const targetIdx = targets.indexOf(result.target);
+                    if (targetIdx !== -1) {
+                        createExplosion(result.target.x, result.target.y, true);
+                        // Extra particles for missile hit
+                        for (let j = 0; j < 15; j++) {
+                            particles.push(new Particle(result.target.x, result.target.y, true));
+                        }
+                        targets.splice(targetIdx, 1);
+                        score += 2; // Bonus for missile kill
+                        combo++;
+                        lastCatchTime = now;
+
+                        uiMessage.textContent = 'TARGET DESTROYED';
+                        uiMessage.style.color = '#ff3333';
+                        setTimeout(() => {
+                            uiMessage.style.color = '#00ff41';
+                        }, 300);
+
+                        updateUI();
+                    }
+                    missiles.splice(i, 1);
+                } else if (result.expired) {
+                    missiles.splice(i, 1);
+                }
+            }
+
+            // Missile ammo recharge (1 every 3 seconds)
+            if (now - lastMissileRecharge > 3000 && missileAmmo < maxMissileAmmo) {
+                missileAmmo++;
+                lastMissileRecharge = now;
+            }
+
+            // Update UI every few frames
+            if (frame % 30 === 0) {
+                updateUI();
+            }
+
+            // Draw ammo counter
+            ctx.fillStyle = '#ffb000';
+            ctx.font = '16px "VT323", monospace';
+            ctx.textAlign = 'left';
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#ffb000';
+            ctx.fillText('◆ MISSILES: ' + '▮'.repeat(missileAmmo) + '▯'.repeat(maxMissileAmmo - missileAmmo), 20, height - 50);
+            ctx.fillText('   [CLICK/TAP TO FIRE]', 20, height - 30);
+            ctx.shadowBlur = 0;
+        }
+    </script>
+</body>
+
+</html>
